@@ -27,4 +27,4 @@ dependencies:
   - openssl=1.1.1l=h7f98852_0
   - tk=8.6.12=h27826a3_0
   - zlib=1.2.11=h36c2ea0_1013
-prefix: /data/home/uebermuth/miniconda3/envs/hyphy
+
