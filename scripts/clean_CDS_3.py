@@ -1,4 +1,4 @@
-# this writes only files which do not contain "N" nor "X" nor "?" in any record of the fasta sequence imported with seqio and which do not contain any
+# this writes only files which do not contain "N" nor "X" in any record of the fasta sequence imported with seqio and which do not contain any
 # record of the fasta sequence imported with seqio whichs length is not a multiple of 3
 
 import re
@@ -23,8 +23,9 @@ for i in input:
         # pattern matching "N"
         lenN = len(re.findall("N", str(sequence)))
         lenX = len(re.findall("X", str(sequence)))
-        lenQM = len(re.findall("\?", str(sequence)))
-        cumlen = cumlen + lenN + lenX + lenQM
+#        lenQM = len(re.findall("\?", str(sequence)))
+#        cumlen = cumlen + lenN + lenX + lenQM
+        cumlen = cumlen + lenN + lenX
 #        print(lenN)
         x.append(record)
 #    print(cumlen)
