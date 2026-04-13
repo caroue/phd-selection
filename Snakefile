@@ -1,5 +1,5 @@
 # insert the list name (OGs_x.txt) of the OG set to analyze
-with open("data/OGs_full_list_removed_1_HOG.txt", "r") as file:
+with open("data/OGs_in_conserved_dataset_removed_N0.HOG0010273_N0.HOG0002716_N0.HOG0016579_N0.HOG0006333.txt", "r") as file:
     SAMPLES = [sample for sample in file.read().split("\n") if len(sample) > 0]
 
 rule all:
@@ -58,22 +58,46 @@ checkpoint clean_CDS:
 
 rule pre_msa:
     input:
-        "clean_CDS/CDS_{simple}.fasta"
+       "clean_CDS/CDS_{somple}.fasta"
     output:
-        AA="pre-msa/{simple}_AA.fasta",
-        NT="pre-msa/{simple}_NT.fasta",
-        fil="pre-msa/{simple}_filtered.json",
-        cop="pre-msa/{simple}_copies.json"
+        AA="pre-msa/{somple}_AA.fasta",
+        NT="pre-msa/{somple}_NT.fasta",
+        fil="pre-msa/{somple}_filtered.json",
+        cop="pre-msa/{somple}_copies.json"
     conda:
         "envs/hyphy.yaml"
     shell:
-#        "hyphy /scratch1/cropbio/uebermuth/software/hyphy-analyses/codon-msa/pre-msa.bf --input {input} --protein {output.AA} --rna {output.NT} --filter {output.fil} --copies {output.cop}"
-### try with --E 0.05 option to allow alignment of sequences with low homology 
-        "hyphy /scratch1/cropbio/uebermuth/software/hyphy-analyses/codon-msa/pre-msa.bf --E 0.05 --input {input} --protein {output.AA} --rna {output.NT} --filter {output.fil} --copies {output.cop}"
+        "hyphy /scratch1/cropbio/uebermuth/software/hyphy-analyses/codon-msa/pre-msa.bf --remove-stop-codons Yes --skip-realignment No --E 0.05 --input {input} --protein {output.AA} --rna {output.NT} --filter {output.fil} --copies {output.cop}"
+
+def aggregate_input_NT(wildcards):
+    ck_output = checkpoints.clean_CDS.get(**wildcards).output[0]
+    file_names= expand("pre-msa/{somple}_NT.fasta",
+                       somple = glob_wildcards(os.path.join(ck_output, "CDS_{somple}.fasta")).somple)
+    return file_names
+
+def aggregate_input_AA(wildcards):
+    ck_output = checkpoints.clean_CDS.get(**wildcards).output[0]
+    file_names= expand("pre-msa/{somple}_AA.fasta",
+                       somple = glob_wildcards(os.path.join(ck_output, "CDS_{somple}.fasta")).somple)
+    return file_names
+
+### checkpoint:
+### check nucleotide and AA files which were modified in rule pre-msa to contain at least 2 sequences so that the msa can be done
+### only move to rule msa the retained files
+checkpoint clean_pre_msa:
+    input:
+        NT = aggregate_input_NT,
+        AA = aggregate_input_AA
+    output:
+        directory("clean_pre-msa")
+    conda:
+        "envs/Biopython.yaml"
+    script:
+        "scripts/clean_pre_msa_2.py"
 
 rule msa:
     input:
-        "pre-msa/{simple}_AA.fasta"
+        "clean_pre-msa/{simple}_AA.fasta"
     output:
         "msa/{simple}_AA_al.fasta"
     conda:
@@ -81,26 +105,43 @@ rule msa:
     shell:
         "muscle -align {input} -output {output}"
 
+# re-order the pre-msa/{simple}_NT.fasta to be of decreasing size bc. the post-msa.bf takes the sequences into a matrix and the number of columns is defined by the number of columns of the first input sequence
+#rule re_order:
+#    input:
+#        "pre-msa/{simple}_NT.fasta"
+#    output:
+#        "re-ordered_NT/{simple}_NT_re-ordered.fasta"
+#    conda:
+#        "envs/seqkit.yaml"
+#    shell:
+#        "seqkit sort -l -r {input} -o {output}"
+
+
 rule post_msa:
     input:
         protal="msa/{simple}_AA_al.fasta",
-        NT="pre-msa/{simple}_NT.fasta"
+#        NT="re-ordered_NT/{simple}_NT_re-ordered.fasta"
+        NT="clean_pre-msa/{simple}_NT.fasta"
     output:
         "post-msa/{simple}_NT_al.fasta"
     conda:
-        "envs/hyphy.yaml"
+        "envs/pal2nal.yaml"
+#    resources:
+#        load=10
     shell:
-        "hyphy /scratch1/cropbio/uebermuth/software/hyphy-analyses/codon-msa/post-msa.bf --protein-msa {input.protal} --nucleotide-sequences {input.NT} --output {output} --compress No"
+#        "hyphy /scratch1/cropbio/uebermuth/software/hyphy-analyses/codon-msa/post-msa.bf --protein-msa {input.protal} --nucleotide-sequences {input.NT} --output {output} --compress No"
+        "pal2nal.pl {input.protal} {input.NT} -output fasta > {output}"
 
 def aggregate_input(wildcards):
-    ck_output = checkpoints.clean_CDS.get(**wildcards).output[0]
+    ck_output = checkpoints.clean_pre_msa.get(**wildcards).output[0]
     file_names= expand("post-msa/{simple}_NT_al.fasta",
-                       simple = glob_wildcards(os.path.join(ck_output, "CDS_{simple}.fasta")).simple)
+                       simple = glob_wildcards(os.path.join(ck_output, "{simple}_NT.fasta")).simple)
     return file_names
 
-### checkpoint: check nucleotide msa files for "?" in the sequence, remove files which contain "?" in the sequence
-### and only move to rule tree the retained files
-#We pretend that the number of clusters is unknown beforehand. Hence, the checkpoint only defines an output directory
+### checkpoint:
+### check nucleotide msa files to contain at least 2 sequences
+### and NOT to contain "N" in the sequence and divisable by 3
+### only files passing the criteria are written
 checkpoint clean_msa:
     input:
         aggregate_input
@@ -110,7 +151,8 @@ checkpoint clean_msa:
         "envs/Biopython.yaml"
     script:
         "scripts/clean_CDS_3.py"
-#        script which opens each {sample}_NT_al.fasta, reads the nucleotide alignment, outputs only if no "N" nor "?" is found
+# opens each {sample}_NT_al.fasta, reads the nucleotide alignment, outputs only if
+# at least 2 sequences and no "N" is found and sequences are divisable by 3
 
 rule tree:
     input:
