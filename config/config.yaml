@@ -1,0 +1,3 @@
+ogs: "data/OGs_try_list.txt"
+matrix: "data/Conserved_dataset_matrix.tsv"
+cds: "data/All_species_CDS_longestiso_gene_name.fa"

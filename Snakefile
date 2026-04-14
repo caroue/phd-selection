@@ -1,12 +1,15 @@
 # insert the list name (OGs_x.txt) of the OG set to analyze
-with open("data/OGs_in_conserved_dataset_removed_N0.HOG0010273_N0.HOG0002716_N0.HOG0016579_N0.HOG0006333.txt", "r") as file:
-    SAMPLES = [sample for sample in file.read().split("\n") if len(sample) > 0]
+#with open("data/OGs_x.txt", "r") as file:
+#    SAMPLES = [sample for sample in file.read().split("\n") if len(sample) > 0]
+
+configfile: "config/config.yaml"
+with open(config["ogs"], "r") as file:
+    SAMPLES = [s for s in file.read().split("\n") if s]
 
 rule all:
     input:
         "OGs_number_of_branches_under_pos_selection.tsv",
         "OGs_pos_selection_pvalues.tsv"
-
 
 rule extract_protein_names:
     input:
