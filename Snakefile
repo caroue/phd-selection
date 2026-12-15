@@ -13,7 +13,7 @@ rule all:
 
 rule extract_protein_names:
     input:
-        "data/Conserved_dataset_matrix.tsv"
+        config["matrix"]
     output:
         "proteins_per_OG/Proteins_{sample}.txt"
     shell:
@@ -34,7 +34,7 @@ rule extract_protein_names:
 
 rule extract_CDS:
     input:
-        cds="data/All_species_CDS_longestiso_gene_name.fa",
+        cds=config["cds"],
         proteins="proteins_per_OG/Proteins_{sample}.txt"
     output:
         "CDS/CDS_{sample}.fasta"

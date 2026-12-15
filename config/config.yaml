@@ -1,3 +1,4 @@
-ogs: "data/OGs_try_list.txt"
-matrix: "data/Conserved_dataset_matrix.tsv"
-cds: "data/All_species_CDS_longestiso_gene_name.fa"
+ogs: "data/OGs_in_conserved_dataset.txt"
+# the matrix where the HOG is the first and the protein is the second column
+matrix: "data/Conserved_dataset_matrix_02.tsv"
+cds: "data/All_species_CDS_longestiso_gene_name_02.fa"
